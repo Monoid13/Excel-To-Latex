@@ -34,6 +34,7 @@ excel2latex data.xlsx                       # print LaTeX for all sheets
 excel2latex data.xlsx -o table.tex          # write to a file
 excel2latex data.xlsx -s Sheet1 --standalone -o doc.tex   # compilable document
 excel2latex data.xlsx --cells -o data-latex.xlsx          # every cell -> LaTeX, kept as a spreadsheet
+excel2latex data.xlsx -o table.tex --pdf table.pdf        # also compile a PDF (needs pdflatex)
 ```
 
 Options:
@@ -47,20 +48,32 @@ Options:
 | `--no-float` | only the `tabular`, without a `table` environment |
 | `--no-caption` | omit `\caption` and `\label` |
 | `--no-styles` | ignore bold/italic/underline |
-| `--align SPEC` | force the column spec, e.g. `lcr` |
+| `--align SPEC` | force the column spec: `l`, `c`, `r`, `|`, `p{3cm}` |
 | `--cells` | write an `.xlsx` with every entry converted to LaTeX |
+| `--pdf FILE` | also compile the tables to a PDF (needs `pdflatex`) |
 
 Without `--standalone`, the packages the table needs (`booktabs`, `multirow`,
 `caption`) are listed in a comment at the top of the output.
 
-## Web interface
+## The app
 
 ```bash
-excel2latex-web            # then open http://127.0.0.1:8000/
+excel2latex-web --open      # starts the app and opens http://127.0.0.1:8000/
 ```
 
-Upload a workbook, choose options, then copy or download the `.tex`, or
-download the converted `.xlsx`. It uses only the Python standard library.
+Drop an `.xlsx` file on the page (or choose one). You get:
+
+- **Rendered**: each sheet shown as a typeset LaTeX table, right in the browser.
+  No TeX installation is needed for this.
+- **PDF**: the tables compiled with `pdflatex` (only if a TeX distribution such as
+  TeX Live, MiKTeX or MacTeX is installed).
+- **LaTeX source**: the generated code, with a copy button.
+- **Downloads**: the `.tex` file, the spreadsheet with every cell converted to
+  LaTeX (`-latex.xlsx`), and the PDF.
+
+Options (sheets, header rows, column spec, booktabs, table environment,
+caption, styles) are under *Options*. The app uses only the Python standard
+library and runs locally; files are not stored.
 
 ## Python
 

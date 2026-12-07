@@ -35,17 +35,49 @@ class Options:
 
 
 @dataclass
+class TableCell:
+    """One entry of the generated table (the source for both LaTeX and the preview)."""
+
+    latex: str  # cell content, without \multicolumn / \multirow wrappers
+    colspan: int = 1
+    rowspan: int = 1
+    align: str = "c"  # alignment of a \multicolumn
+    placeholder: bool = False  # filler for a row covered by a \multirow above
+
+    def to_latex(self) -> str:
+        if self.placeholder:
+            return rf"\multicolumn{{{self.colspan}}}{{c}}{{}}" if self.colspan > 1 else ""
+        text = self.latex
+        if self.rowspan > 1:
+            text = rf"\multirow{{{self.rowspan}}}{{*}}{{{text}}}"
+        if self.colspan > 1:
+            text = rf"\multicolumn{{{self.colspan}}}{{{self.align}}}{{{text}}}"
+        return text
+
+
+@dataclass
 class SheetResult:
     name: str
     latex: str
     packages: set[str] = field(default_factory=set)
     warnings: list[str] = field(default_factory=list)
+    rows: list[list[TableCell]] = field(default_factory=list)
+    spec: str = ""
+    header_rows: int = 0
+    booktabs: bool = True
+    caption: str | None = None
 
 
 @dataclass
 class ConversionResult:
     sheets: list[SheetResult]
     latex: str
+
+    def document(self) -> str:
+        """The tables as a complete, compilable LaTeX document."""
+        body = "\n".join(s.latex for s in self.sheets if s.latex)
+        packages = set().union(*(s.packages for s in self.sheets))
+        return wrap_document(body, packages)
 
     @property
     def warnings(self) -> list[str]:
@@ -289,7 +321,7 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
     # Column specification.
     if opts.align:
         spec = opts.align
-        if len(re.sub(r"[^lcrpmbX]", "", spec)) != ncols:
+        if len(re.sub(r"[^lcrpmb]", "", re.sub(r"\{[^}]*\}", "", spec))) != ncols:
             result.warnings.append(
                 f"Sheet '{ws.title}': column spec '{spec}' does not match {ncols} columns."
             )
@@ -303,30 +335,30 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
             spec += "r" if vals and numeric * 2 > len(vals) else "l"
 
     # Body rows.
-    lines: list[str] = []
+    rows: list[list[TableCell]] = []
     for r in range(r0, r1 + 1):
-        cells: list[str] = []
+        cells: list[TableCell] = []
         c = c0
         while c <= c1:
             if (r, c) in anchors:
                 nr, nc = anchors[(r, c)]
-                text = cell_latex(ws, reader, r, c, opts)
                 if nr > 1:
                     result.packages.add("multirow")
-                    text = rf"\multirow{{{nr}}}{{*}}{{{text}}}"
-                if nc > 1:
-                    text = rf"\multicolumn{{{nc}}}{{{_merge_align(ws, r, c)}}}{{{text}}}"
-                cells.append(text)
+                cells.append(TableCell(cell_latex(ws, reader, r, c, opts), nc, nr,
+                                       _merge_align(ws, r, c)))
                 c += nc
             elif (r, c) in covered:
-                ar, ac = covered[(r, c)]
-                nc = anchors[(ar, ac)][1]
-                cells.append(rf"\multicolumn{{{nc}}}{{c}}{{}}" if nc > 1 else "")
+                nc = anchors[covered[(r, c)]][1]
+                cells.append(TableCell("", colspan=nc, placeholder=True))
                 c += nc
             else:
-                cells.append(cell_latex(ws, reader, r, c, opts))
+                cells.append(TableCell(cell_latex(ws, reader, r, c, opts)))
                 c += 1
-        lines.append(" & ".join(cells) + r" \\")
+        rows.append(cells)
+    lines = [" & ".join(cell.to_latex() for cell in row) + r" \\" for row in rows]
+    result.rows, result.spec = rows, spec
+    result.header_rows = opts.header_rows if opts.header_rows < len(rows) else 0
+    result.booktabs = opts.booktabs
 
     if reader.uncached:
         result.warnings.append(
@@ -358,7 +390,8 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
         out = [r"\begin{table}[htbp]", r"  \centering"]
         if opts.caption:
             result.packages.add("caption")  # proper spacing for a caption above a table
-            out.append(rf"  \caption{{{escape_latex(ws.title)}}}")
+            result.caption = escape_latex(ws.title)
+            out.append(rf"  \caption{{{result.caption}}}")
             out.append(rf"  \label{{{_label(ws.title)}}}")
         out += tab
         out.append(r"\end{table}")
@@ -406,9 +439,21 @@ def wrap_document(body: str, packages: set[str]) -> str:
     )
 
 
+_ALIGN_RE = re.compile(r"(?:[lcr|]|[pmb]\{\d+(?:\.\d+)?(?:cm|mm|in|pt|em|ex)\})+")
+
+
+def validate_align(spec: str | None) -> None:
+    """Only allow plain column specs, so user input can never inject LaTeX code."""
+    if spec and not _ALIGN_RE.fullmatch(spec):
+        raise ValueError(
+            f"Invalid column spec '{spec}': use l, c, r, | or p/m/b{{width}} such as p{{3cm}}."
+        )
+
+
 def workbook_to_latex(source: Source, opts: Options | None = None) -> ConversionResult:
     """Convert the selected sheets of a workbook to LaTeX tables."""
     opts = opts or Options()
+    validate_align(opts.align)
     data = source.read() if hasattr(source, "read") else source
     wb_values = _open(data, data_only=True)
     wb_formulas = _open(data, data_only=False)
@@ -418,7 +463,7 @@ def workbook_to_latex(source: Source, opts: Options | None = None) -> Conversion
         results.append(sheet_to_latex(ws, opts, wb_formulas[ws.title]))
 
     body = "\n".join(r.latex for r in results if r.latex)
-    packages = set().union(*(r.packages for r in results)) if results else set()
+    packages = set().union(*(r.packages for r in results))
     if opts.standalone:
         latex = wrap_document(body, packages)
     else:

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .converter import Options, convert_cells, workbook_to_latex
+from .pdf import PdfError, compile_pdf
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -21,6 +22,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cells", action="store_true",
                    help="instead of a .tex table, write a copy of the workbook in which "
                         "every cell is replaced by its LaTeX code (needs -o out.xlsx)")
+    p.add_argument("--pdf", type=Path, metavar="FILE",
+                   help="also compile the tables to a PDF (needs pdflatex)")
     p.add_argument("--standalone", action="store_true",
                    help="produce a complete, compilable LaTeX document")
     p.add_argument("--no-booktabs", dest="booktabs", action="store_false",
@@ -73,6 +76,13 @@ def main(argv: list[str] | None = None) -> int:
 
     for w in result.warnings:
         print(f"warning: {w}", file=sys.stderr)
+    if args.pdf:
+        try:
+            args.pdf.write_bytes(compile_pdf(result.document()))
+            print(f"Wrote {args.pdf}", file=sys.stderr)
+        except PdfError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
     if args.output:
         args.output.write_text(result.latex, encoding="utf-8")
         print(f"Wrote {args.output}", file=sys.stderr)
