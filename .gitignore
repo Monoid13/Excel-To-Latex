@@ -7,3 +7,7 @@ dist/
 *.aux
 *.log
 *.pdf
+.venv/
+venv/
+.DS_Store
+Thumbs.db
