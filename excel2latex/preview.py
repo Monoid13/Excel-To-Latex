@@ -44,6 +44,28 @@ def _group(s: str, start: int) -> tuple[str, int]:
     return s[start + 1 :], len(s)
 
 
+def _split_lines(s: str) -> list[str]:
+    r"""Split on the \\ line breaks that are not inside a {...} group."""
+    lines, depth, start, i = [], 0, 0, 0
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\":
+            if depth == 0 and s.startswith("\\\\", i):
+                lines.append(s[start:i].strip())
+                i += 2
+                start = i
+                continue
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        i += 1
+    lines.append(s[start:].strip())
+    return lines
+
+
 def _math_to_html(m: str) -> str:
     """The only math the converter emits: '1.5 \\times 10^{-7}'."""
     out = html.escape(m.replace(r"\times", "×").strip())
@@ -67,6 +89,12 @@ def latex_to_html(s: str) -> str:
             if name in _SYMBOLS:
                 out.append(html.escape(_SYMBOLS[name]))
                 i = m.end()
+            elif name == "makecell":  # \makecell[l]{line \\ line}: a cell with line breaks
+                j = m.end()
+                if s.startswith("[", j):
+                    j = s.find("]", j) + 1 or len(s)
+                inner, i = _group(s, j)
+                out.append("<br>".join(latex_to_html(line) for line in _split_lines(inner)))
             elif name in _WRAPPERS:
                 inner, i = _group(s, i + 1 + len(name))
                 tag = _WRAPPERS[name]

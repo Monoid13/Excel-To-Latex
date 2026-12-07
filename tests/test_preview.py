@@ -68,3 +68,17 @@ def test_align_spec_is_validated():
 @pytest.mark.skipif(not pdflatex_available(), reason="pdflatex not installed")
 def test_pdf_compiles():
     assert compile_pdf(workbook_to_latex(_merged_sheet()).document()).startswith(b"%PDF")
+
+
+def test_line_breaks_render_as_separate_lines():
+    assert latex_to_html(r"\makecell[l]{One \\ Two \& three}") == "One<br>Two &amp; three"
+    assert latex_to_html(r"\makecell[r]{\textbf{A} \\  \\ \textbf{B}}") == "<b>A</b><br><br><b>B</b>"
+    # A backslash typed in a cell is \textbackslash{}, never mistaken for a line break.
+    assert latex_to_html(r"\makecell[l]{C:\textbackslash{} \\ D}") == "C:\\<br>D"
+    wb = Workbook()
+    wb.active.append(["Head"])
+    wb.active.append(["line 1\nline 2"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    html_out = sheet_to_html(workbook_to_latex(buf.getvalue()).sheets[0])
+    assert "<td" in html_out and ">line 1<br>line 2</td>" in html_out

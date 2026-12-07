@@ -13,6 +13,9 @@ every cell has been replaced by its LaTeX code.
 - **Dates, times, durations and booleans**
 - **Formulas**: the result Excel saved is used; if there is none, the formula
   text is shown and a warning is printed
+- **Line breaks inside a cell** (Alt+Enter in Excel) are kept: the cell becomes
+  `\makecell[l]{first line \\ second line}`, aligned like its column, and the
+  rendered preview shows the same lines
 - **Formatting**: bold, italic and underline become `\textbf`, `\textit`, `\underline`
 - **Merged cells** become `\multicolumn` / `\multirow`
 - **Layout**: empty outer rows and columns are trimmed, numeric columns are
@@ -74,7 +77,7 @@ Options:
 | `--cells` | write an `.xlsx` with every entry converted to LaTeX |
 | `--pdf FILE` | also compile the tables to a PDF (needs `pdflatex`) |
 
-Without `--standalone`, the packages the table needs (`booktabs`, `multirow`,
+Without `--standalone`, the packages the table needs (`booktabs`, `multirow`, `makecell`,
 `caption`) are listed in a comment at the top of the output.
 
 ## The app

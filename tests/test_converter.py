@@ -233,3 +233,40 @@ def test_cli(sample, tmp_path, capsys):
     bad = tmp_path / "bad.xlsx"
     bad.write_text("not a workbook")
     assert cli_main([str(bad)]) == 1
+
+
+# --- line breaks inside cells (Alt+Enter) ----------------------------------- #
+
+def test_line_breaks_are_kept_with_makecell(tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Name", "Total"])
+    ws.append(["First line\nSecond & last", 5])
+    ws.append(["Bold\nheader","Notes\n\nafter a blank line"])
+    ws.append(["x", 7])
+    ws["A3"].font = Font(bold=True)
+    ws["B3"].alignment = Alignment(horizontal="center")
+    result = workbook_to_latex(_xlsx(wb))
+    tex = result.latex
+    assert r"\makecell[l]{First line \\ Second \& last}" in tex
+    # Each line is styled on its own, so \\ never sits inside \textbf{...}.
+    assert r"\makecell[l]{\textbf{Bold} \\ \textbf{header}}" in tex
+    # Inside a table the column's alignment wins ("Total" is numeric -> r).
+    assert r"\makecell[r]{Notes \\  \\ after a blank line}" in tex
+    assert r"% \usepackage{makecell}" in tex
+    assert "makecell" in workbook_to_latex(_xlsx(wb), Options(standalone=True)).latex
+
+    # In the LaTeX spreadsheet each cell follows its own Excel alignment.
+    out = tmp_path / "cells.xlsx"
+    convert_cells(_xlsx(wb), out)
+    cells = load_workbook(out).active
+    assert cells["A2"].value == r"\makecell[l]{First line \\ Second \& last}"
+    assert cells["B3"].value == r"\makecell[c]{Notes \\  \\ after a blank line}"
+
+
+def test_trailing_newline_alone_is_not_a_line_break():
+    wb = Workbook()
+    wb.active.append(["trailing newline\n", "plain"])
+    tex = workbook_to_latex(_xlsx(wb), Options(header_rows=0)).latex
+    assert "makecell" not in tex
+    assert "trailing newline" in tex

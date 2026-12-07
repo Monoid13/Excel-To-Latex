@@ -246,14 +246,7 @@ class _Formula(str):
     """Marker for a formula whose result was never computed/saved."""
 
 
-def cell_latex(ws: Worksheet, reader: _SheetReader, row: int, col: int, opts: Options) -> str:
-    cell = ws.cell(row=row, column=col)
-    value = reader.value(row, col)
-    if isinstance(value, _Formula):
-        reader.uncached.append(cell.coordinate)
-        text = r"\texttt{" + escape_latex(str(value)) + "}"
-    else:
-        text = format_value(value, cell.number_format)
+def _styled(text: str, cell, opts: Options) -> str:
     if text and opts.styles and cell.font is not None:
         if cell.font.u:
             text = rf"\underline{{{text}}}"
@@ -262,6 +255,45 @@ def cell_latex(ws: Worksheet, reader: _SheetReader, row: int, col: int, opts: Op
         if cell.font.b:
             text = rf"\textbf{{{text}}}"
     return text
+
+
+def _text_lines(value) -> list[str] | None:
+    """The lines of a text entry that contains line breaks (Alt+Enter in Excel), else None."""
+    if not isinstance(value, str) or isinstance(value, _Formula):
+        return None
+    text = value.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    if "\n" not in text:
+        return None
+    return [line.strip() for line in text.split("\n")]
+
+
+def _cell_align(cell) -> str:
+    """Excel's horizontal alignment of a cell as l/c/r (text defaults to left)."""
+    return {"center": "c", "centerContinuous": "c", "right": "r"}.get(cell.alignment.horizontal, "l")
+
+
+def cell_latex(ws: Worksheet, reader: _SheetReader, row: int, col: int, opts: Options,
+               align: str | None = None) -> str:
+    """LaTeX for one cell. Line breaks inside the cell are kept with \\makecell,
+    aligned like its column (``align``: l/c/r; default: the cell's own alignment)."""
+    cell = ws.cell(row=row, column=col)
+    value = reader.value(row, col)
+    lines = _text_lines(value)
+    if lines is not None:
+        body = r" \\ ".join(_styled(escape_latex(line), cell, opts) for line in lines)
+        return rf"\makecell[{align or _cell_align(cell)}]{{{body}}}"
+    if isinstance(value, _Formula):
+        reader.uncached.append(cell.coordinate)
+        text = r"\texttt{" + escape_latex(str(value)) + "}"
+    else:
+        text = format_value(value, cell.number_format)
+    return _styled(text, cell, opts)
+
+
+def _spec_aligns(spec: str) -> list[str]:
+    """One of l/c/r per column of a tabular spec; p/m/b columns count as left."""
+    spec = re.sub(r"\{[^}]*\}", "", spec)
+    return [ch if ch in "lcr" else "l" for ch in spec if ch in "lcrpmb"]
 
 
 def _used_bounds(ws: Worksheet, reader: _SheetReader) -> tuple[int, int, int, int] | None:
@@ -335,6 +367,11 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
             spec += "r" if vals and numeric * 2 > len(vals) else "l"
 
     # Body rows.
+    col_aligns = _spec_aligns(spec)
+
+    def column_align(c: int) -> str:
+        return col_aligns[c - c0] if c - c0 < len(col_aligns) else "l"
+
     rows: list[list[TableCell]] = []
     for r in range(r0, r1 + 1):
         cells: list[TableCell] = []
@@ -344,17 +381,20 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
                 nr, nc = anchors[(r, c)]
                 if nr > 1:
                     result.packages.add("multirow")
-                cells.append(TableCell(cell_latex(ws, reader, r, c, opts), nc, nr,
-                                       _merge_align(ws, r, c)))
+                merge_align = _merge_align(ws, r, c)
+                align = merge_align if nc > 1 else column_align(c)
+                cells.append(TableCell(cell_latex(ws, reader, r, c, opts, align), nc, nr, merge_align))
                 c += nc
             elif (r, c) in covered:
                 nc = anchors[covered[(r, c)]][1]
                 cells.append(TableCell("", colspan=nc, placeholder=True))
                 c += nc
             else:
-                cells.append(TableCell(cell_latex(ws, reader, r, c, opts)))
+                cells.append(TableCell(cell_latex(ws, reader, r, c, opts, column_align(c))))
                 c += 1
         rows.append(cells)
+    if any(cell.latex.startswith(r"\makecell") for row in rows for cell in row):
+        result.packages.add("makecell")
     lines = [" & ".join(cell.to_latex() for cell in row) + r" \\" for row in rows]
     result.rows, result.spec = rows, spec
     result.header_rows = opts.header_rows if opts.header_rows < len(rows) else 0
