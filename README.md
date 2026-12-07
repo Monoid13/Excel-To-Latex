@@ -19,7 +19,29 @@ every cell has been replaced by its LaTeX code.
   right-aligned, the header is separated by a rule, each sheet gets its own table
   with a caption and label
 
-## Install
+## Download (no install)
+
+Get the executable for your system from the
+[latest release](https://github.com/Monoid13/Excel-To-Latex/releases/latest):
+
+| System | File |
+| --- | --- |
+| Windows | `excel2latex-windows.exe` |
+| macOS (Apple silicon) | `excel2latex-macos` |
+| Linux | `excel2latex-linux` |
+
+Double-click it: the app opens in your browser. Close its window to quit.
+It also works as the command-line tool: `excel2latex-windows.exe data.xlsx -o table.tex`.
+
+The files are not code-signed, so the first launch needs one extra step:
+
+- **Windows**: SmartScreen says "Windows protected your PC". Click *More info*,
+  then *Run anyway*.
+- **macOS**: run `chmod +x excel2latex-macos` once, then right-click the file,
+  choose *Open*, and confirm.
+- **Linux**: run `chmod +x excel2latex-linux` once.
+
+## Install with Python
 
 ```bash
 pip install .

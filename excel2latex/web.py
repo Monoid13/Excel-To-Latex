@@ -252,11 +252,11 @@ class Handler(BaseHTTPRequestHandler):
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="excel2latex-web", description="Run the Excel to LaTeX web app.")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--port", type=int, default=8000, help="port to listen on (0 = any free port)")
     p.add_argument("--open", action="store_true", help="open the app in the default browser")
     args = p.parse_args(argv)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    url = f"http://{args.host}:{args.port}/"
+    url = f"http://{args.host}:{server.server_address[1]}/"
     print(f"Excel to LaTeX running at {url}  (Ctrl+C to stop)")
     if not pdflatex_available():
         print("Note: pdflatex not found; previews and downloads work, PDF output is disabled.")
