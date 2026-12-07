@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "excel2latex"
+version = "1.0.0"
+description = "Convert the entries of an Excel spreadsheet to LaTeX"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["openpyxl>=3.0"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+excel2latex = "excel2latex.cli:main"
+excel2latex-web = "excel2latex.web:main"
+
+[tool.setuptools]
+packages = ["excel2latex"]

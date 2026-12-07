@@ -1,0 +1,82 @@
+# Excel to LaTeX
+
+Convert the entries of an Excel spreadsheet (`.xlsx` / `.xlsm`) to LaTeX:
+either as ready-to-paste LaTeX tables, or as a copy of the workbook in which
+every cell has been replaced by its LaTeX code.
+
+## What it handles
+
+- **Escaping** of every LaTeX special character: `& % $ # _ { } ~ ^ \ < > |`
+- **Number formats** taken from Excel: decimals (`0.00`), thousands separators
+  (`#,##0`), percentages (`0.0%`), scientific (`0.00E+00`), currency and unit
+  text (`"$"#,##0.00`, `0.0 "kg"`, `[$€-407]`)
+- **Dates, times, durations and booleans**
+- **Formulas**: the result Excel saved is used; if there is none, the formula
+  text is shown and a warning is printed
+- **Formatting**: bold, italic and underline become `\textbf`, `\textit`, `\underline`
+- **Merged cells** become `\multicolumn` / `\multirow`
+- **Layout**: empty outer rows and columns are trimmed, numeric columns are
+  right-aligned, the header is separated by a rule, each sheet gets its own table
+  with a caption and label
+
+## Install
+
+```bash
+pip install .
+```
+
+The only dependency is `openpyxl`.
+
+## Command line
+
+```bash
+excel2latex data.xlsx                       # print LaTeX for all sheets
+excel2latex data.xlsx -o table.tex          # write to a file
+excel2latex data.xlsx -s Sheet1 --standalone -o doc.tex   # compilable document
+excel2latex data.xlsx --cells -o data-latex.xlsx          # every cell -> LaTeX, kept as a spreadsheet
+```
+
+Options:
+
+| Option | Effect |
+| --- | --- |
+| `-s NAME` | sheet to convert (repeatable, default: all) |
+| `--standalone` | full document with `\documentclass` and the needed packages |
+| `--no-booktabs` | use `\hline` instead of `\toprule`/`\midrule`/`\bottomrule` |
+| `--header-rows N` | rows above the header rule (default 1, `0` = none) |
+| `--no-float` | only the `tabular`, without a `table` environment |
+| `--no-caption` | omit `\caption` and `\label` |
+| `--no-styles` | ignore bold/italic/underline |
+| `--align SPEC` | force the column spec, e.g. `lcr` |
+| `--cells` | write an `.xlsx` with every entry converted to LaTeX |
+
+Without `--standalone`, the packages the table needs (`booktabs`, `multirow`,
+`caption`) are listed in a comment at the top of the output.
+
+## Web interface
+
+```bash
+excel2latex-web            # then open http://127.0.0.1:8000/
+```
+
+Upload a workbook, choose options, then copy or download the `.tex`, or
+download the converted `.xlsx`. It uses only the Python standard library.
+
+## Python
+
+```python
+from excel2latex import Options, workbook_to_latex, convert_cells
+
+result = workbook_to_latex("data.xlsx", Options(booktabs=True, standalone=False))
+print(result.latex)
+print(result.warnings)
+
+convert_cells("data.xlsx", "data-latex.xlsx")
+```
+
+## Tests
+
+```bash
+pip install -e ".[test]"
+pytest
+```
