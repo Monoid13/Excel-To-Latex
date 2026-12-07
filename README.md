@@ -24,25 +24,25 @@ every cell has been replaced by its LaTeX code.
 
 ## Download (no install)
 
-Get the executable for your system from the
+Get the file for your system from the
 [latest release](https://github.com/Monoid13/Excel-To-Latex/releases/latest):
 
 | System | File |
 | --- | --- |
-| Windows | `excel2latex-windows.exe` |
+| Windows | `excel2latex-windows.zip` |
 | macOS (Apple silicon) | `excel2latex-macos` |
 | Linux | `excel2latex-linux` |
 
-Double-click it: the app opens in your browser. Close its window to quit.
-It also works as the command-line tool: `excel2latex-windows.exe data.xlsx -o table.tex`.
+**Windows**: extract the zip (right-click, *Extract All*), open the folder and
+double-click `Excel to LaTeX.bat`. The app opens in your browser; close the black
+window to quit. Keep the files together: the `python` folder holds the app and the
+official Python from python.org it runs on, so nothing is installed. From a command
+prompt it is also the command-line tool: `"Excel to LaTeX.bat" data.xlsx -o table.tex`.
 
-The files are not code-signed, so the first launch needs one extra step:
-
-- **Windows**: SmartScreen says "Windows protected your PC". Click *More info*,
-  then *Run anyway*.
-- **macOS**: run `chmod +x excel2latex-macos` once, then right-click the file,
-  choose *Open*, and confirm.
-- **Linux**: run `chmod +x excel2latex-linux` once.
+**macOS / Linux**: run `chmod +x` on the file once, then run it; with no arguments
+the app opens in your browser, with arguments it is the command-line tool
+(`./excel2latex-linux data.xlsx -o table.tex`). The files are not code-signed, so on
+macOS right-click the file, choose *Open*, and confirm the first time.
 
 ## Install with Python
 
