@@ -22,6 +22,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cells", action="store_true",
                    help="instead of a .tex table, write a copy of the workbook in which "
                         "every cell is replaced by its LaTeX code (needs -o out.xlsx)")
+    p.add_argument("--rendered", action="store_true",
+                   help="instead of a .tex table, write a copy of the workbook in which "
+                        "every cell shows its typeset LaTeX as a picture (needs -o out.xlsx)")
     p.add_argument("--pdf", type=Path, metavar="FILE",
                    help="also compile the tables to a PDF (needs pdflatex)")
     p.add_argument("--standalone", action="store_true",
@@ -58,12 +61,19 @@ def main(argv: list[str] | None = None) -> int:
     data = args.input.read_bytes()
 
     try:
-        if args.cells:
+        if args.cells or args.rendered:
+            flag = "--rendered" if args.rendered else "--cells"
             if not args.output or args.output.suffix.lower() not in (".xlsx", ".xlsm"):
-                print("error: --cells needs -o pointing to an .xlsx file", file=sys.stderr)
+                print(f"error: {flag} needs -o pointing to an .xlsx file", file=sys.stderr)
                 return 2
-            n = convert_cells(data, args.output, opts)
-            print(f"Wrote {args.output} ({n} cells converted to LaTeX)", file=sys.stderr)
+            if args.rendered:
+                from .rendered import convert_rendered
+
+                n = convert_rendered(data, args.output, opts)
+                print(f"Wrote {args.output} ({n} cells drawn as typeset LaTeX)", file=sys.stderr)
+            else:
+                n = convert_cells(data, args.output, opts)
+                print(f"Wrote {args.output} ({n} cells converted to LaTeX)", file=sys.stderr)
             return 0
 
         result = workbook_to_latex(data, opts)

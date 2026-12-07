@@ -1,6 +1,6 @@
 """Browser app: upload an .xlsx, see the rendered LaTeX tables, download the results.
 
-Standard library only. Run ``excel2latex-web`` and open the printed URL.
+Run ``excel2latex-web`` and open the printed URL.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .converter import Options, convert_cells, workbook_to_latex
 from .pdf import PdfError, compile_pdf, pdflatex_available
 from .preview import PREVIEW_CSS, sheet_to_html
+from .rendered import convert_rendered
 
 MAX_UPLOAD = 25 * 1024 * 1024  # 25 MB
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -160,6 +161,8 @@ def build_result(filename: str, data: bytes, opts: Options) -> str:
 
     cells = io.BytesIO()
     convert_cells(data, cells, opts)
+    rendered = io.BytesIO()
+    convert_rendered(data, rendered, opts)
 
     pdf, pdf_note = None, ""
     if pdflatex_available():
@@ -173,6 +176,8 @@ def build_result(filename: str, data: bytes, opts: Options) -> str:
     links = [
         _download("Download .tex", result.latex.encode("utf-8"), "text/x-tex", f"{stem}.tex"),
         _download("Download LaTeX spreadsheet (.xlsx)", cells.getvalue(), XLSX_MIME, f"{stem}-latex.xlsx"),
+        _download("Download rendered spreadsheet (.xlsx)", rendered.getvalue(), XLSX_MIME,
+                  f"{stem}-rendered.xlsx"),
     ]
     if pdf:
         links.append(_download("Download PDF", pdf, "application/pdf", f"{stem}.pdf"))

@@ -43,9 +43,13 @@ jobs:
       - name: Test
         run: python -m pytest -q
       - name: Build
-        run: python -m PyInstaller --onefile --name excel2latex --collect-submodules excel2latex packaging/excel2latex_app.py
+        run: python -m PyInstaller --onefile --name excel2latex --collect-submodules excel2latex --collect-data excel2latex packaging/excel2latex_app.py
       - name: Smoke test
-        run: ${{ matrix.built }} --help
+        shell: bash
+        run: |
+          python -c "import openpyxl; wb = openpyxl.Workbook(); wb.active.append(['Name', 'x_1 & y']); wb.save('smoke.xlsx')"
+          "${{ matrix.built }}" smoke.xlsx -o smoke.tex
+          "${{ matrix.built }}" smoke.xlsx --rendered -o smoke-rendered.xlsx
       - name: Upload to release
         shell: bash
         run: |
