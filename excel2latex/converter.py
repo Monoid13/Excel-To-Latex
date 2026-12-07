@@ -11,6 +11,7 @@ from typing import BinaryIO, Iterable, Union
 
 from openpyxl import load_workbook
 from openpyxl.cell.cell import MergedCell
+from openpyxl.packaging.custom import StringProperty
 from openpyxl.worksheet.worksheet import Worksheet
 
 Source = Union[str, Path, BinaryIO, bytes]
@@ -393,19 +394,24 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
                 cells.append(TableCell(cell_latex(ws, reader, r, c, opts, column_align(c))))
                 c += 1
         rows.append(cells)
-    if any(cell.latex.startswith(r"\makecell") for row in rows for cell in row):
-        result.packages.add("makecell")
-    lines = [" & ".join(cell.to_latex() for cell in row) + r" \\" for row in rows]
-    result.rows, result.spec = rows, spec
-    result.header_rows = opts.header_rows if opts.header_rows < len(rows) else 0
-    result.booktabs = opts.booktabs
-
     if reader.uncached:
         result.warnings.append(
             f"Sheet '{ws.title}': {len(reader.uncached)} formula cell(s) have no saved result "
             f"({', '.join(reader.uncached[:5])}{'...' if len(reader.uncached) > 5 else ''}); "
             "the formula text was used. Open and re-save the file in Excel to store results."
         )
+    _finish_table(result, rows, spec, opts)
+    return result
+
+
+def _finish_table(result: SheetResult, rows: list[list[TableCell]], spec: str, opts: Options) -> None:
+    """Write the tabular (in a table float, if asked) for rows of cells into ``result``."""
+    if any(r"\makecell" in cell.latex for row in rows for cell in row):
+        result.packages.add("makecell")
+    lines = [" & ".join(cell.to_latex() for cell in row) + r" \\" for row in rows]
+    result.rows, result.spec = rows, spec
+    result.header_rows = opts.header_rows if opts.header_rows < len(rows) else 0
+    result.booktabs = opts.booktabs
 
     if opts.booktabs:
         result.packages.add("booktabs")
@@ -430,16 +436,15 @@ def sheet_to_latex(ws: Worksheet, opts: Options, formula_ws: Worksheet | None = 
         out = [r"\begin{table}[htbp]", r"  \centering"]
         if opts.caption:
             result.packages.add("caption")  # proper spacing for a caption above a table
-            result.caption = escape_latex(ws.title)
+            result.caption = escape_latex(result.name)
             out.append(rf"  \caption{{{result.caption}}}")
-            out.append(rf"  \label{{{_label(ws.title)}}}")
+            out.append(rf"  \label{{{_label(result.name)}}}")
         out += tab
         out.append(r"\end{table}")
     else:
         out = tab
 
-    result.latex = f"% Sheet: {ws.title}\n" + "\n".join(out) + "\n"
-    return result
+    result.latex = f"% Sheet: {result.name}\n" + "\n".join(out) + "\n"
 
 
 # --------------------------------------------------------------------------- #
@@ -536,5 +541,8 @@ def convert_cells(source: Source, destination: str | Path | BinaryIO, opts: Opti
                 cell.data_type = "s"  # never let a leading '=' turn into a formula
                 cell.number_format = "@"
                 changed += 1
+    # Importing this file into the app again keeps the LaTeX source as it is.
+    if "excel2latex" not in wb_out.custom_doc_props.names:
+        wb_out.custom_doc_props.append(StringProperty(name="excel2latex", value="latex-source"))
     wb_out.save(destination)
     return changed

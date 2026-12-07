@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "excel2latex"
-version = "1.3.1"
+version = "2.0.0"
 description = "Convert the entries of an Excel spreadsheet to LaTeX"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -21,4 +21,4 @@ excel2latex-web = "excel2latex.web:main"
 packages = ["excel2latex"]
 
 [tool.setuptools.package-data]
-excel2latex = ["fonts/*"]
+excel2latex = ["fonts/*", "static/*", "static/katex/*", "static/katex/fonts/*"]

@@ -19,4 +19,4 @@ __all__ = [
     "format_value",
     "workbook_to_latex",
 ]
-__version__ = "1.3.1"
+__version__ = "2.0.0"

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel to LaTeX</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/katex/katex.min.css">
+<link rel="stylesheet" href="/static/editor.css">
+</head>
+<body>
+<header id="toolbar">
+  <div class="brand">Excel <span>&rarr;</span> LaTeX</div>
+
+  <div class="group">
+    <button id="btn-new" title="Start an empty workbook">New</button>
+    <button id="btn-import" class="primary" title="Open an Excel workbook (.xlsx); you can also drop one on the window">Import .xlsx&hellip;</button>
+    <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+  </div>
+
+  <div class="group">
+    <button id="btn-undo" title="Undo (Ctrl+Z)">&#x21B6;</button>
+    <button id="btn-redo" title="Redo (Ctrl+Y)">&#x21B7;</button>
+  </div>
+
+  <div class="group">
+    <button data-wrap="textbf" title="Bold: \textbf{&hellip;} (Ctrl+B)"><b>B</b></button>
+    <button data-wrap="textit" title="Italic: \textit{&hellip;} (Ctrl+I)"><i>I</i></button>
+    <button data-wrap="underline" title="Underline: \underline{&hellip;} (Ctrl+U)"><u>U</u></button>
+    <button data-wrap="math" title="Math: $&hellip;$ (Ctrl+M)"><i>x</i>&sup2;</button>
+  </div>
+
+  <div class="group" id="align-group" title="Alignment of the selected columns in the LaTeX table">
+    <button data-align="" title="Automatic: numbers right, text left">Auto</button>
+    <button data-align="l" title="Left (l)">&#x2261;<small>L</small></button>
+    <button data-align="c" title="Centre (c)">&#x2261;<small>C</small></button>
+    <button data-align="r" title="Right (r)">&#x2261;<small>R</small></button>
+  </div>
+
+  <div class="group">
+    <button id="btn-merge" title="Merge the selected cells (\multicolumn / \multirow)">Merge</button>
+    <button id="btn-unmerge" title="Unmerge">Unmerge</button>
+  </div>
+
+  <div class="group menu-wrap">
+    <button data-menu="menu-rows">Rows &amp; columns &#x25BE;</button>
+    <div class="menu" id="menu-rows">
+      <button data-op="row-above">Insert row above</button>
+      <button data-op="row-below">Insert row below</button>
+      <button data-op="col-left">Insert column left</button>
+      <button data-op="col-right">Insert column right</button>
+      <hr>
+      <button data-op="row-delete">Delete selected rows</button>
+      <button data-op="col-delete">Delete selected columns</button>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="group menu-wrap">
+    <button data-menu="menu-options">Table options &#x25BE;</button>
+    <div class="menu form" id="menu-options">
+      <label>Header rows <input type="number" min="0" max="20" id="opt-header_rows"></label>
+      <label><input type="checkbox" id="opt-booktabs"> booktabs rules (\toprule&hellip;)</label>
+      <label><input type="checkbox" id="opt-float_env"> table environment</label>
+      <label><input type="checkbox" id="opt-caption"> caption + label (the sheet name)</label>
+      <label><input type="checkbox" id="opt-standalone"> .tex is a complete document</label>
+    </div>
+  </div>
+  <button id="btn-code" title="Show the generated LaTeX table">LaTeX code</button>
+  <div class="group menu-wrap">
+    <button data-menu="menu-export" class="primary">Export &#x25BE;</button>
+    <div class="menu right" id="menu-export">
+      <button data-export="tex">LaTeX table (.tex)</button>
+      <button data-export="rendered">Rendered spreadsheet (.xlsx)<small>every cell as a picture of its typeset LaTeX</small></button>
+      <button data-export="source">Spreadsheet with LaTeX code (.xlsx)<small>re-import it to keep editing</small></button>
+      <button data-export="pdf" id="export-pdf">PDF<small>needs a TeX installation (pdflatex)</small></button>
+    </div>
+  </div>
+  <button id="btn-help" title="Help and keyboard shortcuts">?</button>
+</header>
+
+<div id="formula">
+  <div id="cellname">A1</div>
+  <textarea id="source" rows="1" spellcheck="false" autocomplete="off"
+            placeholder="Type LaTeX here or in a cell, e.g. \textbf{Total} or $\frac{a}{b}$ (Alt+Enter: new line)"></textarea>
+</div>
+
+<main>
+  <div id="gridwrap">
+    <table id="grid"></table>
+    <textarea id="catcher" aria-label="Cell input" spellcheck="false" autocomplete="off"></textarea>
+  </div>
+  <aside id="codepanel" hidden>
+    <div class="panel-head"><span>LaTeX code</span><button id="btn-copy">Copy</button><button id="btn-closecode" title="Close">&times;</button></div>
+    <div id="code-warnings"></div>
+    <pre id="code"></pre>
+  </aside>
+</main>
+
+<footer>
+  <div id="tabs"></div>
+  <button id="btn-addsheet" title="Add a sheet">+</button>
+  <div id="status"></div>
+</footer>
+
+<div id="help" class="modal" hidden>
+  <div class="dialog">
+    <button class="close" data-close>&times;</button>
+    <h2>Excel to LaTeX</h2>
+    <p>Every cell holds <b>LaTeX</b> and shows it typeset as you type. Import an Excel workbook and
+       its values are turned into LaTeX for you (special characters escaped, number formats,
+       bold/italic/underline, line breaks, merged cells).</p>
+    <h3>Writing in cells</h3>
+    <ul>
+      <li>Text: <code>\textbf{bold}</code>, <code>\textit{italic}</code>, <code>\underline{u}</code>, <code>\texttt{code}</code></li>
+      <li>Math between dollars: <code>$\frac{a}{b}$</code>, <code>$x_i^2$</code>, <code>$\alpha \pm \beta$</code>, <code>$1.5 \times 10^{-7}$</code></li>
+      <li>Special characters need a backslash: <code>\% \&amp; \$ \# \_ \{ \}</code></li>
+      <li><kbd>Alt</kbd>+<kbd>Enter</kbd> starts a new line in the cell (a <code>\makecell</code> in the table)</li>
+      <li>A cell with a mistake shows its source in <span class="tex-error">red</span>; point at it to see why.</li>
+    </ul>
+    <h3>Keys</h3>
+    <table class="keys">
+      <tr><td>Type, or <kbd>F2</kbd> / double-click</td><td>edit the cell (typing replaces, F2 keeps)</td></tr>
+      <tr><td><kbd>Enter</kbd> / <kbd>Tab</kbd></td><td>finish and move down / right</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>cancel the edit</td></tr>
+      <tr><td>Arrows, <kbd>Shift</kbd>+arrows / drag</td><td>move, select a range</td></tr>
+      <tr><td><kbd>Delete</kbd></td><td>clear the selected cells</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>copy, cut, paste (works with Excel too)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>paste as plain text (special characters escaped)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd> / <kbd>M</kbd></td><td>bold, italic, underline, math</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>undo, redo</td></tr>
+    </table>
+    <h3>Saving</h3>
+    <p>Your work is saved automatically and comes back when you reopen the app. To keep a copy,
+       <b>Export &rarr; Spreadsheet with LaTeX code</b>; importing that file later restores it exactly.</p>
+    <p class="muted">Typesetting by KaTeX (MIT licence). Version <span id="version"></span>.</p>
+  </div>
+</div>
+
+<div id="busy" hidden><div><span class="spinner"></span><span id="busy-text">Working&hellip;</span></div></div>
+
+<script src="/static/katex/katex.min.js"></script>
+<script src="/static/editor.js"></script>
+</body>
+</html>

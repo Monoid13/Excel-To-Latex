@@ -1,7 +1,8 @@
-"""Entry point for the standalone executable.
+"""Entry point for the app launchers.
 
-Double-clicked (no arguments): start the web app on a free port and open it in
-the browser. With arguments: behave exactly like the ``excel2latex`` command.
+With no arguments: start the editor and open it in its own window; the app quits
+when the window is closed. With arguments: behave exactly like the ``excel2latex``
+command.
 """
 
 from __future__ import annotations
@@ -15,10 +16,27 @@ def main() -> None:
 
         sys.exit(cli_main())
 
-    from .web import main as web_main
+    from .web import data_dir, main as web_main
 
-    print("Close this window to quit.")
-    web_main(["--open", "--port", "0"])
+    windowless = sys.stdout is None or sys.stderr is None  # started without a console (pythonw)
+    log = data_dir() / "app.log"
+    if windowless:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(log, "w", encoding="utf-8", buffering=1)
+    else:
+        print("The app quits when its window is closed (or close this window).")
+    try:
+        web_main(["--open", "--quit-when-closed"])
+    except Exception as exc:
+        if not (windowless and sys.platform == "win32"):
+            raise
+        import ctypes
+        import traceback
+
+        traceback.print_exc()
+        ctypes.windll.user32.MessageBoxW(None, f"Excel to LaTeX could not start:\n\n{exc}\n\nDetails: {log}",
+                                         "Excel to LaTeX", 0x10)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

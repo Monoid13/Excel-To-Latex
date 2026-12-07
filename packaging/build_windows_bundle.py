@@ -25,25 +25,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 LAUNCHER = r"""@echo off
-rem Double-click to open Excel to LaTeX in your browser; close this window to quit.
+rem Double-click to open Excel to LaTeX in its own window (it quits when the window closes).
 rem From a command prompt it also works as the command-line tool:
 rem   "Excel to LaTeX.bat" data.xlsx -o table.tex
+if "%~1"=="" (
+  start "" "%~dp0python\pythonw.exe" -m excel2latex.app
+  exit /b 0
+)
 setlocal
 "%~dp0python\python.exe" -m excel2latex.app %*
-set "code=%errorlevel%"
-rem Double-clicked and it failed: keep the window open so the error can be read.
-if not "%code%"=="0" if "%~1"=="" pause
-exit /b %code%
+exit /b %errorlevel%
 """
 
 README = """Excel to LaTeX
 ==============
 
-Double-click "Excel to LaTeX.bat". The app opens in your browser.
-Close the black window to quit.
+Double-click "Excel to LaTeX.bat". The app opens in its own window: a
+spreadsheet whose cells are LaTeX, typeset as you type. Import an .xlsx to
+see it rendered; export a .tex table, a rendered spreadsheet, or a
+spreadsheet of LaTeX code. It quits when you close its window, and your
+work is saved automatically.
 
 Keep the files together: the "python" folder holds the app and the Python
 it runs on (the official build from python.org). Nothing is installed.
+If the window does not appear, see %APPDATA%\\excel2latex\\app.log.
 
 Command line (from a command prompt in this folder):
   "Excel to LaTeX.bat" data.xlsx -o table.tex
@@ -81,8 +86,9 @@ def main() -> None:
     # what this bundle avoids shipping.
     shutil.rmtree(site / "bin", ignore_errors=True)
 
-    (out / "Excel to LaTeX.bat").write_text(LAUNCHER.replace("\n", "\r\n"), encoding="ascii")
-    (out / "README.txt").write_text(README.replace("\n", "\r\n"), encoding="ascii")
+    for name, text in (("Excel to LaTeX.bat", LAUNCHER), ("README.txt", README)):
+        with open(out / name, "w", encoding="ascii", newline="\r\n") as f:  # Windows line ends, once
+            f.write(text)
 
     archive = shutil.make_archive(str(out), "zip", out.parent, out.name)
     print(f"Built {out} and {archive}")

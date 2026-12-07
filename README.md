@@ -1,8 +1,10 @@
 # Excel to LaTeX
 
-Convert the entries of an Excel spreadsheet (`.xlsx` / `.xlsm`) to LaTeX:
-either as ready-to-paste LaTeX tables, or as a copy of the workbook in which
-every cell has been replaced by its LaTeX code.
+An app with a built-in spreadsheet editor in which every cell is LaTeX, typeset as
+you type. Import an Excel workbook (`.xlsx` / `.xlsm`) and it is rendered straight
+away; export the LaTeX table, a spreadsheet showing the typeset cells, or a
+spreadsheet of LaTeX code. A command-line tool and a Python library do the same
+conversions without the app.
 
 ## What it handles
 
@@ -34,13 +36,13 @@ Get the file for your system from the
 | Linux | `excel2latex-linux` |
 
 **Windows**: extract the zip (right-click, *Extract All*), open the folder and
-double-click `Excel to LaTeX.bat`. The app opens in your browser; close the black
-window to quit. Keep the files together: the `python` folder holds the app and the
+double-click `Excel to LaTeX.bat`. The app opens in its own window and quits when
+you close it. Keep the files together: the `python` folder holds the app and the
 official Python from python.org it runs on, so nothing is installed. From a command
 prompt it is also the command-line tool: `"Excel to LaTeX.bat" data.xlsx -o table.tex`.
 
 **macOS / Linux**: run `chmod +x` on the file once, then run it; with no arguments
-the app opens in your browser, with arguments it is the command-line tool
+the app opens in its own window, with arguments it is the command-line tool
 (`./excel2latex-linux data.xlsx -o table.tex`). The files are not code-signed, so on
 macOS right-click the file, choose *Open*, and confirm the first time.
 
@@ -85,28 +87,35 @@ Without `--standalone`, the packages the table needs (`booktabs`, `multirow`, `m
 ## The app
 
 ```bash
-excel2latex-web --open      # starts the app and opens http://127.0.0.1:8000/
+excel2latex-web --open      # or double-click the downloaded app
 ```
 
-Drop an `.xlsx` file on the page (or choose one). You get:
+The app is a spreadsheet editor that opens in its own window (Edge or Chrome
+in app mode, else your default browser). It runs on your computer; nothing is
+uploaded.
 
-- **Rendered**: each sheet shown as a typeset LaTeX table, right in the browser.
-  No TeX installation is needed for this.
-- **PDF**: the tables compiled with `pdflatex` (only if a TeX distribution such as
-  TeX Live, MiKTeX or MacTeX is installed).
-- **LaTeX source**: the generated code, with a copy button.
-- **Downloads**: the `.tex` file, the spreadsheet with every cell converted to
-  LaTeX (`-latex.xlsx`), the rendered spreadsheet (`-rendered.xlsx`), and the PDF.
-
-In the **rendered spreadsheet**, each cell shows its typeset LaTeX as a picture,
-in the same place and with the same alignment; columns and rows grow where a
-picture needs the room. It is drawn in Latin Modern (LaTeX's typeface, included)
-without a TeX installation. Characters Latin Modern lacks, such as Chinese or
-Greek, use a system font (SimSun/SimHei or Times New Roman on Windows).
-
-Options (sheets, header rows, column spec, booktabs, table environment,
-caption, styles) are under *Options*. The app runs locally; files are
-not stored.
+- **Type LaTeX in any cell** and see it typeset as you type: `\textbf{Total}`,
+  `$\frac{a}{b}$`, `$\alpha_i^2$`, `12\%`. Math is typeset by KaTeX, so most LaTeX
+  math works. A cell with a mistake shows its source in red, and pointing at it
+  says why (for example, that `%` needs a backslash).
+- **Alt+Enter** starts a new line in a cell; in the table it becomes a `\makecell`.
+- Works like a spreadsheet: arrows, Enter and Tab, typing replaces the cell
+  (F2 or double-click keeps it), drag to select, Delete, copy and paste with
+  Excel (Ctrl+Shift+V pastes plain text with special characters escaped), undo and
+  redo, several sheets.
+- Toolbar: bold, italic, underline and math; column alignment in the table
+  (automatic, left, centre, right); merge and unmerge; insert and delete rows and
+  columns; table options (header rows, booktabs, table environment, caption,
+  complete document).
+- **Import .xlsx** (or drop a file on the window): values are converted to LaTeX
+  as by the command line, and the sheet is rendered at once. A spreadsheet this
+  app saved with LaTeX code is opened unchanged.
+- **LaTeX code** shows the generated table as you edit, with a copy button.
+- **Export**: the LaTeX table (`.tex`); a **rendered spreadsheet**, in which each
+  cell is a picture of its typeset LaTeX, exactly as the editor shows it; a
+  **spreadsheet with LaTeX code**, which you can import again to keep editing; and
+  a PDF if a TeX distribution (MiKTeX, TeX Live, MacTeX) is installed.
+- Your work is saved automatically and comes back the next time you open the app.
 
 ## Python
 
@@ -127,7 +136,13 @@ pip install -e ".[test]"
 pytest
 ```
 
-## Fonts
+`tests/test_editor_browser.py` drives the editor in Edge or Chrome; it runs when
+Playwright is installed (`pip install playwright`) and is skipped otherwise.
+
+## Third-party files
+
+KaTeX (`excel2latex/static/katex`) is by Khan Academy and contributors, under the
+MIT License (`excel2latex/static/katex/LICENSE.txt`).
 
 The Latin Modern fonts in `excel2latex/fonts` are by the GUST e-foundry and are
 distributed unchanged under the GUST Font License (`excel2latex/fonts/GUST-FONT-LICENSE.txt`).

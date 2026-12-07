@@ -316,7 +316,6 @@ def convert_rendered(source: Source, destination: str | Path | BinaryIO, opts: O
     for ws in _selected(wb_out, opts.sheets):
         ws_val = wb_values[ws.title]
         reader = _SheetReader(ws_val, ws)
-        merged = {(r.min_row, r.min_col): r for r in ws.merged_cells.ranges}
         pictures = []  # (row, col, png, w, h, align)
         for row in ws.iter_rows():
             for cell in row:
@@ -331,33 +330,42 @@ def convert_rendered(source: Source, destination: str | Path | BinaryIO, opts: O
                 png, w, h = render_png(latex, align)
                 pictures.append((cell.row, cell.column, png, w, h, align))
 
-        # Grow columns and rows so every picture fits (merged cells use their whole area).
-        _split_column_ranges(ws, ws.max_column)
-        for r, c, _, w, h, _ in sorted(pictures, key=lambda p: (p[0], p[1]) in merged):
-            rng = merged.get((r, c))
-            r1, c1 = (rng.max_row, rng.max_col) if rng else (r, c)
-            # A merged area grows through its last column / row only.
-            extra_w = w + 2 * PAD - sum(_col_px(ws, cc) for cc in range(c, c1 + 1))
-            if extra_w > 0:
-                letter = get_column_letter(c1)
-                new_px = _col_px(ws, c1) + extra_w  # measured before a new entry gets openpyxl's width 13
-                if letter not in ws.column_dimensions:
-                    ws.column_dimensions[letter] = ColumnDimension(ws, index=letter)
-                ws.column_dimensions[letter].width = round((new_px - 5) / 7 + 0.5, 2)
-            extra_h = h + 2 * PAD - sum(_row_px(ws, rr) for rr in range(r, r1 + 1))
-            if extra_h > 0:
-                ws.row_dimensions[r1].height = round((_row_px(ws, r1) + extra_h) * 72 / 96, 2)
-
-        for r, c, png, w, h, align in pictures:
-            rng = merged.get((r, c))
-            r1, c1 = (rng.max_row, rng.max_col) if rng else (r, c)
-            area_w = sum(_col_px(ws, cc) for cc in range(c, c1 + 1))
-            area_h = sum(_row_px(ws, rr) for rr in range(r, r1 + 1))
-            x = {"c": (area_w - w) // 2, "r": area_w - w - PAD}.get(align, PAD)
-            y = (area_h - h) // 2
-            img = XlImage(io.BytesIO(png))
-            img.anchor = _anchor(ws, r, c, max(0, x), max(0, y), w, h)
-            ws.add_image(img)
-            drawn += 1
+        place_pictures(ws, pictures)
+        drawn += len(pictures)
     wb_out.save(destination)
     return drawn
+
+
+def place_pictures(ws, pictures: list[tuple[int, int, bytes, int, int, str]]) -> None:
+    """Put pictures in cells: (row, col, png, width, height, align l/c/r), 1-based.
+
+    Columns and rows grow where a picture needs the room; a merged cell's picture
+    uses the whole merged area, growing it through its last column / row.
+    """
+    merged = {(r.min_row, r.min_col): r for r in ws.merged_cells.ranges}
+    _split_column_ranges(ws, ws.max_column)
+    for r, c, _, w, h, _ in sorted(pictures, key=lambda p: (p[0], p[1]) in merged):
+        rng = merged.get((r, c))
+        r1, c1 = (rng.max_row, rng.max_col) if rng else (r, c)
+        # A merged area grows through its last column / row only.
+        extra_w = w + 2 * PAD - sum(_col_px(ws, cc) for cc in range(c, c1 + 1))
+        if extra_w > 0:
+            letter = get_column_letter(c1)
+            new_px = _col_px(ws, c1) + extra_w  # measured before a new entry gets openpyxl's width 13
+            if letter not in ws.column_dimensions:
+                ws.column_dimensions[letter] = ColumnDimension(ws, index=letter)
+            ws.column_dimensions[letter].width = round((new_px - 5) / 7 + 0.5, 2)
+        extra_h = h + 2 * PAD - sum(_row_px(ws, rr) for rr in range(r, r1 + 1))
+        if extra_h > 0:
+            ws.row_dimensions[r1].height = round((_row_px(ws, r1) + extra_h) * 72 / 96, 2)
+
+    for r, c, png, w, h, align in pictures:
+        rng = merged.get((r, c))
+        r1, c1 = (rng.max_row, rng.max_col) if rng else (r, c)
+        area_w = sum(_col_px(ws, cc) for cc in range(c, c1 + 1))
+        area_h = sum(_row_px(ws, rr) for rr in range(r, r1 + 1))
+        x = {"c": (area_w - w) // 2, "r": area_w - w - PAD}.get(align, PAD)
+        y = (area_h - h) // 2
+        img = XlImage(io.BytesIO(png))
+        img.anchor = _anchor(ws, r, c, max(0, x), max(0, y), w, h)
+        ws.add_image(img)
